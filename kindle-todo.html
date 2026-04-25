@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kindle 待办+可滑动日历看板</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: "Microsoft YaHei", sans-serif;
+        }
+        body {
+            background: #fff;
+            color: #000;
+            padding: 20px;
+            font-size: 18px;
+            line-height: 1.6;
+        }
+        .container {
+            display: flex;
+            gap: 30px;
+        }
+        .left {
+            flex: 2;
+        }
+        .right {
+            flex: 1;
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 20px;
+            font-size: 22px;
+            font-weight: bold;
+        }
+        /* 日历样式 */
+        .calendar-container {
+            position: relative;
+        }
+        .calendar-nav {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        .calendar-nav button {
+            background: none;
+            border: none;
+            font-size: 20px;
+            cursor: pointer;
+            color: #000;
+            padding: 0 10px;
+        }
+        .calendar-title {
+            font-size: 18px;
+            font-weight: bold;
+        }
+        .calendar {
+            border-collapse: collapse;
+            width: 100%;
+            text-align: center;
+        }
+        .calendar th, .calendar td {
+            border: 1px solid #ccc;
+            padding: 6px;
+            font-size: 16px;
+        }
+        .calendar .today {
+            background: #000;
+            color: #fff;
+            font-weight: bold;
+        }
+        /* 待办样式 */
+        .todo-input-area {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 15px;
+        }
+        #todo-input {
+            flex: 1;
+            padding: 8px;
+            font-size: 16px;
+            border: 1px solid #ccc;
+        }
+        button {
+            padding: 8px 12px;
+            background: #000;
+            color: #fff;
+            border: none;
+            cursor: pointer;
+        }
+        .todo-list {
+            list-style: none;
+        }
+        .todo-item {
+            display: flex;
+            align-items: center;
+            padding: 8px 0;
+            border-bottom: 1px solid #eee;
+        }
+        .todo-item input[type="checkbox"] {
+            margin-right: 10px;
+            transform: scale(1.2);
+        }
+        .todo-item .text {
+            flex: 1;
+            font-size: 18px;
+        }
+        .todo-item .done {
+            text-decoration: line-through;
+            color: #666;
+        }
+        .delete-btn {
+            color: #999;
+            cursor: pointer;
+            margin-left: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="left">
+            <div class="header" id="date"></div>
+
+            <div class="todo-input-area">
+                <input type="text" id="todo-input" placeholder="输入新的待办事项…">
+                <button onclick="addTodo()">添加</button>
+            </div>
+
+            <ul class="todo-list" id="todo-list"></ul>
+        </div>
+
+        <div class="right">
+            <div class="calendar-container">
+                <div class="calendar-nav">
+                    <button onclick="prevMonth()">←</button>
+                    <div class="calendar-title" id="calendar-title"></div>
+                    <button onclick="nextMonth()">→</button>
+                </div>
+                <table class="calendar">
+                    <thead>
+                        <tr>
+                            <th>日</th><th>一</th><th>二</th><th>三</th><th>四</th><th>五</th><th>六</th>
+                        </tr>
+                    </thead>
+                    <tbody id="calendar-body"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 1. 更新日期显示
+        function updateDate() {
+            const now = new Date();
+            const week = ['日', '一', '二', '三', '四', '五', '六'][now.getDay()];
+            document.getElementById('date').textContent = 
+                `${now.getFullYear()}年${now.getMonth()+1}月${now.getDate()}日 星期${week}`;
+        }
+
+        // 2. 日历相关变量与功能
+        let currentCalendarDate = new Date();
+
+        function renderCalendar() {
+            const year = currentCalendarDate.getFullYear();
+            const month = currentCalendarDate.getMonth();
+            const today = new Date();
+
+            document.getElementById('calendar-title').textContent = `${year}年${month+1}月`;
+
+            const firstDay = new Date(year, month, 1);
+            const lastDay = new Date(year, month + 1, 0);
+            const daysInMonth = lastDay.getDate();
+            const startDay = firstDay.getDay();
+
+            let html = '';
+            let dayCount = 0;
+
+            for (let i = 0; i < 6; i++) {
+                html += '<tr>';
+                for (let j = 0; j < 7; j++) {
+                    if (i === 0 && j < startDay) {
+                        html += '<td></td>';
+                    } else if (dayCount < daysInMonth) {
+                        dayCount++;
+                        const isToday = (dayCount === today.getDate() && 
+                                        month === today.getMonth() && 
+                                        year === today.getFullYear()) ? 'class="today"' : '';
+                        html += `<td ${isToday}>${dayCount}</td>`;
+                    } else {
+                        html += '<td></td>';
+                    }
+                }
+                html += '</tr>';
+            }
+
+            document.getElementById('calendar-body').innerHTML = html;
+        }
+
+        function prevMonth() {
+            currentCalendarDate.setMonth(currentCalendarDate.getMonth() - 1);
+            renderCalendar();
+        }
+
+        function nextMonth() {
+            currentCalendarDate.setMonth(currentCalendarDate.getMonth() + 1);
+            renderCalendar();
+        }
+
+        // 3. 待办事项功能（带本地存储）
+        let todos = JSON.parse(localStorage.getItem('kindleTodos') || '[]');
+
+        function renderTodos() {
+            const list = document.getElementById('todo-list');
+            list.innerHTML = '';
+            todos.forEach((todo, index) => {
+                const li = document.createElement('li');
+                li.className = 'todo-item';
+                li.innerHTML = `
+                    <input type="checkbox" ${todo.done ? 'checked' : ''} onchange="toggleTodo(${index})">
+                    <span class="text ${todo.done ? 'done' : ''}">${todo.text}</span>
+                    <span class="delete-btn" onclick="deleteTodo(${index})">×</span>
+                `;
+                list.appendChild(li);
+            });
+        }
+
+        function addTodo() {
+            const input = document.getElementById('todo-input');
+            const text = input.value.trim();
+            if (!text) return;
+            todos.push({ text: text, done: false });
+            saveTodos();
+            renderTodos();
+            input.value = '';
+        }
+
+        function toggleTodo(index) {
+            todos[index].done = !todos[index].done;
+            saveTodos();
+            renderTodos();
+        }
+
+        function deleteTodo(index) {
+            todos.splice(index, 1);
+            saveTodos();
+            renderTodos();
+        }
+
+        function saveTodos() {
+            localStorage.setItem('kindleTodos', JSON.stringify(todos));
+        }
+
+        // 初始化
+        updateDate();
+        renderCalendar();
+        renderTodos();
+    </script>
+</body>
+</html>
